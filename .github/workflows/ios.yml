@@ -54,19 +54,16 @@ jobs:
 
       - name: Cle App Store Connect
         if: ${{ inputs.submit }}
-        run: printf '%s\n' "${{ secrets.ASC_KEY_P8 }}" > "$RUNNER_TEMP/asc.p8"
+        working-directory: app
+        run: printf '%s\n' "${{ secrets.ASC_KEY_P8 }}" > asc-key.p8
 
       - name: Envoi App Store Connect
         if: ${{ inputs.submit }}
         working-directory: app
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          EXPO_ASC_API_KEY_PATH: ${{ runner.temp }}/asc.p8
-          EXPO_APPLE_TEAM_ID: TGXZCT756G
         run: |
-          eas submit --platform ios --path "$RUNNER_TEMP/app.ipa" --non-interactive > "$RUNNER_TEMP/submit.log" 2>&1 && echo "Envoye sur App Store Connect" || { echo "Echec de l'envoi"; exit 1; }
+          eas submit --platform ios --path "$RUNNER_TEMP/app.ipa" --non-interactive > "$RUNNER_TEMP/submit.log" 2>&1 && echo "Envoye sur App Store Connect" || { echo "=== Echec de l'envoi - 120 dernieres lignes ==="; tail -120 "$RUNNER_TEMP/submit.log"; exit 1; }
 
       - name: Nettoyage
         if: always()
