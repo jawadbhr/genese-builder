@@ -49,6 +49,8 @@ jobs:
         working-directory: app
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: "220"
+          FASTLANE_XCODEBUILD_SETTINGS_RETRIES: "6"
         run: |
           eas build --platform ios --profile production --local --non-interactive --output "$RUNNER_TEMP/app.ipa" > "$RUNNER_TEMP/build.log" 2>&1 && { echo "Build OK"; ls -la "$RUNNER_TEMP/app.ipa"; } || { echo "=== Echec du build - 120 dernieres lignes ==="; tail -120 "$RUNNER_TEMP/build.log"; exit 1; }
 
