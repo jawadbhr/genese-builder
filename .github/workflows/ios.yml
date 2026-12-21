@@ -12,7 +12,7 @@ on:
         default: true
 
 # Dépôt public = minutes macOS gratuites. Le code reste privé (lecture via clé en
-# lecture seule), et les journaux détaillés ne sont JAMAIS affichés (réussi / échoué).
+# lecture seule). Envoi direct à Apple via xcrun altool (Transporter), pas EAS Submit.
 jobs:
   build:
     runs-on: macos-26-intel
@@ -56,24 +56,24 @@ jobs:
 
       - name: Cle App Store Connect
         if: ${{ inputs.submit }}
-        working-directory: app
         run: |
-          echo "${{ secrets.ASC_KEY_P8_B64 }}" | base64 -d > asc-key.p8
-          echo "Cle ecrite :"; head -1 asc-key.p8; wc -c asc-key.p8
+          mkdir -p private_keys "$HOME/.appstoreconnect/private_keys"
+          echo "${{ secrets.ASC_KEY_P8_B64 }}" | base64 -d > private_keys/AuthKey_J7XPGP62MF.p8
+          cp private_keys/AuthKey_J7XPGP62MF.p8 "$HOME/.appstoreconnect/private_keys/AuthKey_J7XPGP62MF.p8"
+          echo "Cle ecrite :"; head -1 private_keys/AuthKey_J7XPGP62MF.p8; wc -c private_keys/AuthKey_J7XPGP62MF.p8
 
-      - name: Envoi App Store Connect
+      - name: Envoi direct App Store Connect (altool)
         if: ${{ inputs.submit }}
-        working-directory: app
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          echo "IPA a envoyer :"; ls -la "$RUNNER_TEMP/app.ipa" || true
-          eas submit --platform ios --profile production --path "$RUNNER_TEMP/app.ipa" --non-interactive --verbose > "$RUNNER_TEMP/submit.log" 2>&1
-          code=$?
-          echo "=== submit.log (150 dernieres lignes) ==="; tail -150 "$RUNNER_TEMP/submit.log"
-          echo "=== code sortie eas submit = $code ==="
+          echo "IPA a envoyer :"; ls -la "$RUNNER_TEMP/app.ipa"
+          set +e
+          xcrun altool --upload-app -f "$RUNNER_TEMP/app.ipa" -t ios \
+            --apiKey J7XPGP62MF --apiIssuer 2439a2c9-e5d3-478e-9490-e11dec56a551 \
+            --verbose 2>&1 | tee "$RUNNER_TEMP/altool.log"
+          code=${PIPESTATUS[0]}
+          echo "=== code sortie altool = $code ==="
           exit $code
 
       - name: Nettoyage
         if: always()
-        run: rm -rf app "$RUNNER_TEMP"/*.log "$RUNNER_TEMP"/*.p8 "$RUNNER_TEMP"/app.ipa
+        run: rm -rf app private_keys "$HOME/.appstoreconnect" "$RUNNER_TEMP"/*.log "$RUNNER_TEMP"/*.p8 "$RUNNER_TEMP"/app.ipa
