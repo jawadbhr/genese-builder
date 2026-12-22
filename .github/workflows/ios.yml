@@ -49,10 +49,20 @@ jobs:
         working-directory: app
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_PUBLIC_TIKTOK_APP_SECRET: ${{ secrets.TIKTOK_APP_SECRET }}
           FASTLANE_XCODEBUILD_SETTINGS_TIMEOUT: "220"
           FASTLANE_XCODEBUILD_SETTINGS_RETRIES: "6"
         run: |
           eas build --platform ios --profile production --local --non-interactive --output "$RUNNER_TEMP/app.ipa" > "$RUNNER_TEMP/build.log" 2>&1 && { echo "Build OK"; ls -la "$RUNNER_TEMP/app.ipa"; } || { echo "=== Echec du build - 120 dernieres lignes ==="; tail -120 "$RUNNER_TEMP/build.log"; exit 1; }
+
+      - name: Verif SDK TikTok dans l'app
+        env:
+          S: ${{ secrets.TIKTOK_APP_SECRET }}
+        run: |
+          [ -n "$S" ] || { echo "Secret TikTok absent"; exit 1; }
+          unzip -p "$RUNNER_TEMP/app.ipa" "Payload/*.app/main.jsbundle" > "$RUNNER_TEMP/main.jsbundle"
+          if grep -aqF -e "$S" "$RUNNER_TEMP/main.jsbundle"; then echo "SDK TikTok OK"; else echo "Secret TikTok manquant dans l'app"; rm -f "$RUNNER_TEMP/main.jsbundle"; exit 1; fi
+          rm -f "$RUNNER_TEMP/main.jsbundle"
 
       - name: Cle App Store Connect
         if: ${{ inputs.submit }}
