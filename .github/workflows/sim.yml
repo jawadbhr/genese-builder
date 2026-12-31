@@ -1,0 +1,344 @@
+name: Test iPhone simule
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branche ou commit du code"
+        default: main
+
+# Captures et journaux chiffres : le depot est public, le code reste prive.
+permissions:
+  contents: read
+jobs:
+  sim:
+    runs-on: macos-26-intel
+    timeout-minutes: 120
+    steps:
+      - name: Code (prive)
+        uses: actions/checkout@v4
+        with:
+          repository: jawadbhr/genese-app
+          ref: ${{ inputs.ref }}
+          ssh-key: ${{ secrets.SRC_DEPLOY_KEY }}
+          path: app
+          persist-credentials: false
+      - name: Xcode 26
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: "26.6"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Dependances
+        working-directory: app
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          npm ci > "$RUNNER_TEMP/out/npm.log" 2>&1 && echo OK || { echo "Echec npm"; exit 1; }
+      - name: Projet iOS
+        working-directory: app
+        run: |
+          node -e "const fs=require('fs');let t=fs.readFileSync('App.js','utf8');const a=\"if (url === 'genese://paywall') \";if(!t.includes(a))process.exit(1);t=t.replace(a,()=>\"if (url === 'genese://testla') startOffer({ was: '1,99 €', now: '0,99 €', off: 50 });\\n      \"+a).replace('import { cleanOffer }','import { cleanOffer, startOffer }');fs.writeFileSync('App.js',t)"
+          CI=1 npx expo prebuild --platform ios > "$RUNNER_TEMP/out/prebuild.log" 2>&1 && echo OK || { echo "Echec prebuild"; exit 1; }
+      - name: Compilation simulateur
+        working-directory: app/ios
+        run: |
+          W=$(ls -d *.xcworkspace | head -1)
+          xcodebuild -workspace "$W" -scheme "${W%.xcworkspace}" -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO SENTRY_DISABLE_AUTO_UPLOAD=true > "$RUNNER_TEMP/out/build.log" 2>&1 && echo "Compilation OK" || { echo "Echec compilation"; exit 1; }
+      - name: Test
+        run: |
+          mkdir -p "$RUNNER_TEMP/flows" && cd "$RUNNER_TEMP/flows"
+          cat > 1.yaml <<'EOT'
+          appId: com.genese.app
+          ---
+          - launchApp:
+              clearState: true
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 01-accueil
+          - tapOn: "Découvrir"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 02
+          - tapOn: "Continuer"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 03
+          - tapOn: "Passer"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 04
+          - tapOn: "Ma sœur"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 05
+          - tapOn: "25 à 34 ans"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 06
+          - tapOn: "Catholique"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 07
+          - tapOn: "Continuer"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 08
+          - tapOn: "Continuer"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 09
+          - tapOn: "Continuer"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 10
+          - tapOn: "Continuer"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 11
+          - tapOn: "Continuer"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 12
+          - tapOn: "Continuer"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 13
+          - tapOn: "Continuer"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 14
+          - tapOn: "Continuer"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 15
+          - tapOn: "Continuer"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 16
+          - tapOn: "0"
+          - runFlow:
+              when:
+                visible: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+              commands:
+                - tapOn: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 17
+          - tapOn: "Continuer"
+          - runFlow:
+              when:
+                visible: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+              commands:
+                - tapOn: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 18
+          - tapOn: "Continuer"
+          - runFlow:
+              when:
+                visible: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+              commands:
+                - tapOn: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 19
+          - tapOn: "Continuer"
+          - runFlow:
+              when:
+                visible: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+              commands:
+                - tapOn: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 20
+          - tapOn: "Continuer"
+          - runFlow:
+              when:
+                visible: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+              commands:
+                - tapOn: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 21
+          - tapOn: "Continuer"
+          - runFlow:
+              when:
+                visible: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+              commands:
+                - tapOn: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 22
+          - tapOn: "Continuer"
+          - runFlow:
+              when:
+                visible: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+              commands:
+                - tapOn: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 23
+          - tapOn: ".*Paix.*"
+          - runFlow:
+              when:
+                visible: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+              commands:
+                - tapOn: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 24
+          - tapOn: ".*Espérance.*"
+          - runFlow:
+              when:
+                visible: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+              commands:
+                - tapOn: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 25
+          - tapOn: "Continuer"
+          - runFlow:
+              when:
+                visible: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+              commands:
+                - tapOn: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 26
+          - tapOn: "Je veux tester"
+          - runFlow:
+              when:
+                visible: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+              commands:
+                - tapOn: "Autoriser|Allow|Demander.*suivre.*|Ask App Not to Track"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 27-cloche
+          - tapOn: "Essayer.*"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 28-paywall
+          EOT
+          cat > 2.yaml <<'EOT'
+          appId: com.genese.app
+          ---
+          - extendedWaitUntil:
+              visible: "Fermer"
+              timeout: 8000
+          - tapOn: "Fermer"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 40-alerte
+          - tapOn: "Continuer sans essai"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 41-themes
+          - tapOn: "Continuer en version gratuite"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 42-pour-toi
+          - tapOn: "Découvrir Genèse Plus"
+          - extendedWaitUntil:
+              visible: "Je veux tester"
+              timeout: 9000
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 43-cadenas
+          - tapOn: "Je veux tester"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 44-cloche
+          - tapOn: "Essayer.*"
+          - extendedWaitUntil:
+              visible: "Fermer"
+              timeout: 9000
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 45-paywall
+          - tapOn: "À vie"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 46-a-vie
+          - tapOn: "Fermer"
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 47-retour
+          EOT
+          cat > 3.yaml <<'EOT'
+          appId: com.genese.app
+          ---
+          - runFlow:
+              when:
+                visible: "Ouvrir|Open"
+              commands:
+                - tapOn: "Ouvrir|Open"
+          - waitForAnimationToEnd:
+              timeout: 3000
+          - runFlow:
+              when:
+                visible: "Autoriser|Allow"
+              commands:
+                - tapOn: "Autoriser|Allow"
+          - pressKey: Home
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 60-ile
+          - swipe:
+              start: 15%,0%
+              end: 15%,85%
+          - waitForAnimationToEnd:
+              timeout: 2500
+          - takeScreenshot: 61-ecran-verrouille
+          EOT
+          (curl -fsSL "https://get.maestro.mobile.dev" | bash) > "$RUNNER_TEMP/out/maestro-install.log" 2>&1
+          export PATH="$PATH:$HOME/.maestro/bin" MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
+          xcrun simctl list devices available > "$RUNNER_TEMP/out/sims.txt"
+          U=$(grep -E "iPhone 1[67] Pro \(" "$RUNNER_TEMP/out/sims.txt" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          [ -n "$U" ] || U=$(grep -E "iPhone" "$RUNNER_TEMP/out/sims.txt" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null 2>&1
+          xcrun simctl spawn "$U" defaults write -g AppleLanguages -array fr-FR
+          xcrun simctl spawn "$U" defaults write -g AppleLocale fr_FR
+          xcrun simctl shutdown "$U"; xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null 2>&1
+          A=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Release-iphonesimulator/*.app | head -1)
+          xcrun simctl install "$U" "$A"
+          cd "$RUNNER_TEMP/out"
+          (xcrun simctl io "$U" recordVideo --codec=h264 --force film.mp4 > /dev/null 2>&1 & echo $! > ../rec.pid)
+          for n in 1 2 3; do
+            [ $n = 3 ] && { xcrun simctl openurl "$U" "genese://testla"; sleep 4; }
+            maestro --device "$U" test "$RUNNER_TEMP/flows/$n.yaml" > "flow$n.log" 2>&1 && echo "Partie $n OK" || { echo "Partie $n arretee"; xcrun simctl io "$U" screenshot "arret$n.png" > /dev/null 2>&1; maestro --device "$U" hierarchy > "arret$n.json" 2>/dev/null; }
+          done
+          pkill -INT -f recordVideo; sleep 6
+          xcrun simctl spawn "$U" log show --last 20m --predicate 'eventMessage CONTAINS[c] "genese" AND messageType == error' --style compact 2>/dev/null | tail -300 > sim.log
+          ls | wc -l
+      - name: Chiffrement
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP"
+          cat > pub.pem <<'EOT'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAxahitxE0Qfj1bnlb+iZh
+          AyECnD1z1IhUxourUfXBaPFkRZpt7onk+SJuhm5PXOunrW4uFDOfx4EDByDVlUlt
+          opY8UHoS1Ju36Mo/VI1uvttaAJ2jEKqzIfdOSYO3ffb1fpZHcS1qm/5paNhVbSLO
+          WahlxsHGVc2GYF8oBtPO7s8yxpAa47RCMltJuV7OBvwJ87jLfGE7S9qYeeG6c7Qr
+          5Di0Vl7idGYR4XFRVhIp9NiH2KQ/+4tSOf2pgvpEzCJtixZDxV32dBGClQTMigCp
+          miCx7fxnxgXX+TGI9cD3zor1teOK4EeSusbaIC627RRO/Ol5dbD+Yg9mg1LaBkcO
+          E/HIIaDlW4GjibQGNrRZAWuf9YlkOUZhCXctSb8SXRYnY8ugbF281KvxD9lb8uyo
+          klW/0yEHFBiy8cktCj+zVAS2IJdk01Zf/N5myClotwNemDGNfmSs/RtZEj7vKU0b
+          +1IV/bYBIW4bVPf5ZKOc2TxSSVjI3NWy4yxXa6EPEn2VAgMBAAE=
+          -----END PUBLIC KEY-----
+          EOT
+          for f in out/build.log; do [ -f $f ] && { grep -nE "error:|warning: .*(LiveActivity|GeneseWidget)|BUILD" $f | tail -60 > out/erreurs.txt; tail -150 $f > out/build-fin.log; rm -f $f; }; done
+          tar czf out.tgz out
+          openssl rand -hex 32 > k
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in out.tgz -out resultat.bin -pass file:k
+          openssl pkeyutl -encrypt -pubin -inkey pub.pem -in k -out cle.bin
+          rm -f k out.tgz
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultat
+          path: |
+            ${{ runner.temp }}/resultat.bin
+            ${{ runner.temp }}/cle.bin
+          retention-days: 1
